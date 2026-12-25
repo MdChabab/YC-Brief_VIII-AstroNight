@@ -1,0 +1,7 @@
+# Environment variables
+.env
+
+# OS / Editor junk
+Thumbs.db
+.vscode/
+.idea/
