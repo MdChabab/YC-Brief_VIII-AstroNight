@@ -63,7 +63,7 @@ unset($_SESSION['flash']);
 // role authentication
 $isAdmin = true;
 
-// Les links et boutons à venir s'affichent dès que leur fichier existe
+// links & boutons
 $reservable = is_file(__DIR__ . '/../reservations/add.php');
 $links = [
     'types/index.php' => 'Types d’activité',
