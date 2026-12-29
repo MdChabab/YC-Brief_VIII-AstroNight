@@ -9,14 +9,14 @@ $tagId  = filter_input(INPUT_GET, 'tag', FILTER_VALIDATE_INT) ?: null;
 $niveau = (string) filter_input(INPUT_GET, 'niveau');
 $age    = filter_input(INPUT_GET, 'age', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
 
-$niveaux = ['debutant' => 'Débutant', 'intermediaire' => 'Intermédiaire', 'avance' => 'Avancé'];
-$types = $pdo->query('SELECT id, nom FROM types_activite ORDER BY nom')->fetchAll();
-$tags  = $pdo->query('SELECT id, nom FROM tags ORDER BY nom')->fetchAll();
+$niveaux = ['beginner' => 'Débutant', 'intermediate' => 'Intermédiaire', 'advanced' => 'Avancé'];
+$types = $pdo->query('SELECT id, name FROM activity_types ORDER BY name')->fetchAll();
+$tags  = $pdo->query('SELECT id, name FROM tags ORDER BY name')->fetchAll();
 
-$where  = ['s.date_seance >= CURDATE()'];
+$where  = ['s.session_date >= CURDATE()'];
 $params = [];
 if ($q !== '') {
-    $where[] = 's.titre LIKE ?';
+    $where[] = 's.title LIKE ?';
     $params[] = '%' . addcslashes($q, '%_\\') . '%';
 }
 if ($type) {
@@ -24,34 +24,34 @@ if ($type) {
     $params[] = $type;
 }
 if ($tagId) {
-    $where[] = 'EXISTS (SELECT 1 FROM seance_tag f WHERE f.seance_id = s.id AND f.tag_id = ?)';
+    $where[] = 'EXISTS (SELECT 1 FROM session_tag f WHERE f.session_id = s.id AND f.tag_id = ?)';
     $params[] = $tagId;
 }
 if (isset($niveaux[$niveau])) {
-    $where[] = 's.niveau = ?';
+    $where[] = 's.level = ?';
     $params[] = $niveau;
 }
 if ($age) {
-    $where[] = 's.age_minimum <= ?';
+    $where[] = 's.minimum_age <= ?';
     $params[] = $age;
 }
 $filtre = count($where) > 1;
 
 $stmt = $pdo->prepare("
-    SELECT s.*, t.nom AS type_nom, GROUP_CONCAT(tg.nom ORDER BY tg.nom SEPARATOR ',') AS tags,
-        s.capacite - (
-            SELECT COALESCE(SUM(rs.quantite), 0)
-            FROM reservation_seance rs
+    SELECT s.*, t.name AS type_name, GROUP_CONCAT(tg.name ORDER BY tg.name SEPARATOR ',') AS tags,
+        s.capacity - (
+            SELECT COALESCE(SUM(rs.quantity), 0)
+            FROM reservation_session rs
             JOIN reservations r ON r.id = rs.reservation_id
-            WHERE rs.seance_id = s.id AND r.statut IN ('confirmee', 'terminee')
+            WHERE rs.session_id = s.id AND r.status IN ('confirmed', 'completed')
         ) AS places_restantes
-    FROM seances s
-    JOIN types_activite t ON t.id = s.type_id
-    LEFT JOIN seance_tag st ON st.seance_id = s.id
+    FROM sessions s
+    JOIN activity_types t ON t.id = s.type_id
+    LEFT JOIN session_tag st ON st.session_id = s.id
     LEFT JOIN tags tg ON tg.id = st.tag_id
     WHERE " . implode(' AND ', $where) . "
     GROUP BY s.id
-    ORDER BY s.date_seance ASC, s.heure ASC
+    ORDER BY s.session_date ASC, s.start_time ASC
 ");
 $stmt->execute($params);
 $sessions = $stmt->fetchAll();
@@ -200,13 +200,13 @@ $links = [
             <select name="type" aria-label="Type d’activité">
                 <option value="">All types</option>
                 <?php foreach ($types as $t): ?>
-                    <option value="<?= (int) $t['id'] ?>" <?= $type === (int) $t['id'] ? 'selected' : '' ?>><?= htmlspecialchars($t['nom']) ?></option>
+                    <option value="<?= (int) $t['id'] ?>" <?= $type === (int) $t['id'] ? 'selected' : '' ?>><?= htmlspecialchars($t['name']) ?></option>
                 <?php endforeach; ?>
             </select>
             <select name="tag" aria-label="Tag">
                 <option value="">All tags</option>
                 <?php foreach ($tags as $t): ?>
-                    <option value="<?= (int) $t['id'] ?>" <?= $tagId === (int) $t['id'] ? 'selected' : '' ?>><?= htmlspecialchars($t['nom']) ?></option>
+                    <option value="<?= (int) $t['id'] ?>" <?= $tagId === (int) $t['id'] ? 'selected' : '' ?>><?= htmlspecialchars($t['name']) ?></option>
                 <?php endforeach; ?>
             </select>
             <select name="niveau" aria-label="Niveau">
@@ -230,16 +230,16 @@ $links = [
                 <article class="seance">
                     <div class="row">
                         <h2>
-                            <?= htmlspecialchars($s['titre']) ?>
+                            <?= htmlspecialchars($s['title']) ?>
                             <?php if ($places === 0): ?>
                                 <span class="complet">Complet</span>
                             <?php endif; ?>
                         </h2>
-                        <strong><?= number_format($s['prix'], 2) ?> DH</strong>
+                        <strong><?= number_format($s['price'], 2) ?> DH</strong>
                     </div>
                     <p class="muted">
-                        <?= date('d/m/Y', strtotime($s['date_seance'])) ?> à <?= date('H:i', strtotime($s['heure'])) ?>,
-                        <?= htmlspecialchars($s['type_nom']) ?>
+                        <?= date('d/m/Y', strtotime($s['session_date'])) ?> à <?= date('H:i', strtotime($s['start_time'])) ?>,
+                        <?= htmlspecialchars($s['type_name']) ?>
                     </p>
                     <ul class="tags">
                         <?php foreach (array_filter(explode(',', $s['tags'] ?? '')) as $tag): ?>
@@ -252,15 +252,15 @@ $links = [
                         <p><?= htmlspecialchars($s['description']) ?></p>
                         <dl>
                             <dt>Durée</dt>
-                            <dd><?= (int) $s['duree'] ?> min</dd>
+                            <dd><?= (int) $s['duration'] ?> min</dd>
                             <dt>Niveau</dt>
-                            <dd><?= htmlspecialchars($niveaux[$s['niveau']] ?? $s['niveau']) ?></dd>
+                            <dd><?= htmlspecialchars($niveaux[$s['level']] ?? $s['level']) ?></dd>
                             <dt>Âge minimum</dt>
-                            <dd><?= (int) $s['age_minimum'] ?> ans</dd>
+                            <dd><?= (int) $s['minimum_age'] ?> ans</dd>
                             <dt>Équipement fourni</dt>
-                            <dd><?= htmlspecialchars($s['equipement']) ?></dd>
+                            <dd><?= htmlspecialchars($s['equipment']) ?></dd>
                             <dt>Places restantes</dt>
-                            <dd><?= $places ?> sur <?= (int) $s['capacite'] ?></dd>
+                            <dd><?= $places ?> sur <?= (int) $s['capacity'] ?></dd>
                         </dl>
                     </details>
 
