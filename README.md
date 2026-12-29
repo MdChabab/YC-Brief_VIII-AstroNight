@@ -29,27 +29,30 @@ The mentor guide proposes extending the application later with activity types an
 astronight/
 ├── Dockerfile
 ├── docker-compose.yml
-├── .env.example
 ├── .gitignore
 ├── README.md
+├── AstroNight_ERD.png
 ├── database/
-│   ├── schema.sql
-│   └── seed.sql
+│  ├── 01_schema.sql
+│  └── 02_seed.sql
 └── src/
-    ├── config/
-    │   └── database.php
-    └── seances/
-        ├── index.php
-        ├── create.php
-        ├── edit.php
-        ├── delete.php
-        ├── _form.php
-        └── _validation.php
+   ├── assets/
+   │  └── database.php
+   │  └── database.php
+   ├── config/
+   │  └── database.php
+   └── seances/
+      ├── index.php
+      ├── create.php
+      ├── edit.php
+      ├── delete.php
+      ├── _form.php
+      └── _validation.php
 ```
 
 ## Setup
 
-1. Copy `.env.example` to `.env`.
+1. Make your own `.env`.
 2. Make sure Docker Desktop is running.
 3. Start the containers:
 

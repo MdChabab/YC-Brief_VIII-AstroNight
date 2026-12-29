@@ -2,7 +2,7 @@
 session_start();
 require __DIR__ . '/../config/database.php';
 
-// Filtres de recherche (combinables, transmis en GET)
+// search
 $q      = trim((string) filter_input(INPUT_GET, 'q'));
 $type   = filter_input(INPUT_GET, 'type', FILTER_VALIDATE_INT) ?: null;
 $tagId  = filter_input(INPUT_GET, 'tag', FILTER_VALIDATE_INT) ?: null;
@@ -54,18 +54,18 @@ $stmt = $pdo->prepare("
     ORDER BY s.date_seance ASC, s.heure ASC
 ");
 $stmt->execute($params);
-$seances = $stmt->fetchAll();
+$sessions = $stmt->fetchAll();
 
-// Message flash (confirmation après ajout, modification, suppression)
+// Message flash
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
 
-// À remplacer par la vérification du rôle lors de l'ajout de l'authentification
+// role authentication
 $isAdmin = true;
 
-// Les liens et boutons à venir s'affichent dès que leur fichier existe
-$peutReserver = is_file(__DIR__ . '/../reservations/add.php');
-$liens = [
+// Les links et boutons à venir s'affichent dès que leur fichier existe
+$reservable = is_file(__DIR__ . '/../reservations/add.php');
+$links = [
     'types/index.php' => 'Types d’activité',
     'tags/index.php' => 'Tags',
     'reservations/index.php' => 'Ma réservation',
@@ -76,7 +76,7 @@ $liens = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Séances - AstroNight</title>
+    <title>AstroNight</title>
     <style>
         :root {
             color-scheme: dark;
@@ -164,7 +164,8 @@ $liens = [
         dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1.5rem; }
         .actions { margin-top: .9rem; align-items: center; }
         .actions input { width: 5rem; }
-        .delete { border: 0; background: none; color: #ff8f8f; text-decoration: underline; padding: 0; }
+        .edit { color: #008B8B}
+        .delete { border: 0; background: none; color: #be2525; text-decoration: underline; padding: 0; }
     </style>
 </head>
 <body>
@@ -179,13 +180,13 @@ $liens = [
         <header>
             <h1>Sessions</h1>
             <nav>
-                <?php foreach ($liens as $fichier => $libelle): ?>
+                <?php foreach ($links as $fichier => $libelle): ?>
                     <?php if (is_file(__DIR__ . '/../' . $fichier) && ($isAdmin || $fichier === 'reservations/index.php')): ?>
                         <a href="../<?= $fichier ?>"><?= $libelle ?></a>
                     <?php endif; ?>
                 <?php endforeach; ?>
                 <?php if ($isAdmin): ?>
-                    <a href="create.php">Ajouter une séance</a>
+                    <a href="create.php">Add session</a>
                 <?php endif; ?>
             </nav>
         </header>
@@ -195,36 +196,36 @@ $liens = [
         <?php endif; ?>
 
         <form class="filters" method="get">
-            <input type="search" name="q" placeholder="Titre" aria-label="Rechercher par titre" value="<?= htmlspecialchars($q) ?>">
+            <input type="search" name="q" placeholder="Title" aria-label="Rechercher par titre" value="<?= htmlspecialchars($q) ?>">
             <select name="type" aria-label="Type d’activité">
-                <option value="">Tous les types</option>
+                <option value="">All types</option>
                 <?php foreach ($types as $t): ?>
                     <option value="<?= (int) $t['id'] ?>" <?= $type === (int) $t['id'] ? 'selected' : '' ?>><?= htmlspecialchars($t['nom']) ?></option>
                 <?php endforeach; ?>
             </select>
             <select name="tag" aria-label="Tag">
-                <option value="">Tous les tags</option>
+                <option value="">All tags</option>
                 <?php foreach ($tags as $t): ?>
                     <option value="<?= (int) $t['id'] ?>" <?= $tagId === (int) $t['id'] ? 'selected' : '' ?>><?= htmlspecialchars($t['nom']) ?></option>
                 <?php endforeach; ?>
             </select>
             <select name="niveau" aria-label="Niveau">
-                <option value="">Tous les niveaux</option>
+                <option value="">All levels</option>
                 <?php foreach ($niveaux as $valeur => $libelle): ?>
                     <option value="<?= $valeur ?>" <?= $niveau === $valeur ? 'selected' : '' ?>><?= $libelle ?></option>
                 <?php endforeach; ?>
             </select>
-            <input type="number" name="age" min="1" placeholder="Âge" aria-label="Votre âge" value="<?= $age ?>">
-            <button type="submit">Filtrer</button>
+            <input type="number" name="age" min="1" placeholder="Age" aria-label="Votre âge" value="<?= $age ?>">
+            <button type="submit">Filter</button>
             <?php if ($filtre): ?>
-                <a href="index.php">Réinitialiser</a>
+                <a href="index.php">Reset</a>
             <?php endif; ?>
         </form>
 
-        <?php if (empty($seances)): ?>
-            <p class="muted"><?= $filtre ? 'Aucune séance ne correspond à votre recherche.' : 'Aucune séance pour le moment.' ?></p>
+        <?php if (empty($sessions)): ?>
+            <p class="muted"><?= $filtre ? 'No session corresponds to your search.' : 'No sessions are currently available.' ?></p>
         <?php else: ?>
-            <?php foreach ($seances as $s): ?>
+            <?php foreach ($sessions as $s): ?>
                 <?php $places = max(0, (int) $s['places_restantes']); ?>
                 <article class="seance">
                     <div class="row">
@@ -247,7 +248,7 @@ $liens = [
                     </ul>
 
                     <details>
-                        <summary>Détails</summary>
+                        <summary>Details</summary>
                         <p><?= htmlspecialchars($s['description']) ?></p>
                         <dl>
                             <dt>Durée</dt>
@@ -264,18 +265,18 @@ $liens = [
                     </details>
 
                     <div class="actions">
-                        <?php if ($peutReserver && $places > 0): ?>
+                        <?php if ($reservable && $places > 0): ?>
                             <form action="../reservations/add.php" method="post">
                                 <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
                                 <input type="number" name="quantite" value="1" min="1" max="<?= $places ?>" aria-label="Nombre de places">
-                                <button type="submit">Réserver</button>
+                                <button type="submit">Reserve</button>
                             </form>
                         <?php endif; ?>
                         <?php if ($isAdmin): ?>
-                            <a href="edit.php?id=<?= (int) $s['id'] ?>">Modifier</a>
+                            <a class="edit" href="edit.php?id=<?= (int) $s['id'] ?>">Edit</a>
                             <form action="delete.php" method="post" onsubmit="return confirm('Supprimer cette séance ?');">
                                 <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
-                                <button class="delete" type="submit">Supprimer</button>
+                                <button class="delete" type="submit">Delete</button>
                             </form>
                         <?php endif; ?>
                     </div>
